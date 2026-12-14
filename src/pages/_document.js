@@ -6,7 +6,6 @@ export default function MyDocument({ locale }) {
   return (
     <Html lang={htmlLang}>
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <link rel="sitemap" type="application/xml" title="Sitemap" href="https://dsmetalstamping.com/sitemap.xml" />
         <meta name="theme-color" content="#ffffff" />
       </Head>
