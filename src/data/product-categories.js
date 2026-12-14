@@ -2,8 +2,6 @@
  * Product list category routes (SEO-friendly, refresh-safe).
  * Static paths under /products/* take precedence over [product_id].
  */
-import productListData from '@/data/product-list-data';
-
 export const PRODUCT_CATEGORIES = {
   'deep-drawing': {
     slug: 'deep-drawing',
@@ -34,13 +32,9 @@ export const PRODUCT_CATEGORIES = {
 
 export const CATEGORY_ORDER = ['deep-drawing', 'metal-spinning'];
 
-export function getProductsForCategory(slug) {
-  const config = PRODUCT_CATEGORIES[slug];
-  if (!config) return [];
-  if (config.dataKey === 'metalSpinning') {
-    return productListData.metalSpinning;
-  }
-  return productListData.metalDeepDrawing;
+export function categoryPagePath(slug, page) {
+  const { path } = PRODUCT_CATEGORIES[slug];
+  return page === 1 ? path : `${path}/page/${page}`;
 }
 
 /** List URL for a product's primary process category (for breadcrumbs / back). */

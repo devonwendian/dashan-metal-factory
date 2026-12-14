@@ -1,14 +1,7 @@
-import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import ProductCategoryList from '@/components/ProductCategoryList';
+import { getCategoryPageProps } from '@/lib/product-category-pages';
 
-export default function MetalSpinningProductsPage() {
-  return <ProductCategoryList categorySlug="metal-spinning" />;
-}
+export { default } from '@/components/ProductCategoryList';
 
 export async function getStaticProps({ locale }) {
-  return {
-    props: {
-      ...(await serverSideTranslations(locale, ['common', 'product-list'])),
-    },
-  };
+  return getCategoryPageProps(locale, 'metal-spinning');
 }

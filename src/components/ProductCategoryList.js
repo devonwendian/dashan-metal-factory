@@ -1,7 +1,7 @@
 import Head from 'next/head';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/router';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import SeoOpenGraph from '@/components/SeoOpenGraph';
@@ -15,48 +15,64 @@ import {
 import {
   PRODUCT_CATEGORIES,
   CATEGORY_ORDER,
-  getProductsForCategory,
+  categoryPagePath,
 } from '@/data/product-categories';
 
-const PRODUCTS_PER_PAGE = 9;
+function Pagination({ categorySlug, page, totalPages, pageLabel }) {
+  const { t } = useTranslation('product-list');
+  const count = Math.min(5, totalPages);
+  const start = Math.max(1, Math.min(page - 2, totalPages - count + 1));
+  const button = 'inline-flex min-w-10 min-h-11 items-center justify-center rounded-md border px-2 text-sm';
+  const link = `${button} border-gray-300 bg-white text-gray-700 hover:border-blue-600 hover:text-blue-600`;
 
-/**
- * Shared product gallery for /products/deep-drawing and /products/metal-spinning.
- * Category lives in the path so refresh, share, and browser-back keep the tab.
- */
-export default function ProductCategoryList({ categorySlug }) {
+  return (
+    <nav aria-label={pageLabel} className="mt-8 flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+      {page > 1 && (
+        <Link href={categoryPagePath(categorySlug, page - 1)} rel="prev" className={link} prefetch={false}>
+          <ChevronLeft size={18} aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">{t('Previous')}</span>
+        </Link>
+      )}
+      {Array.from({ length: count }, (_, i) => start + i).map((number) =>
+        number === page ? (
+          <span key={number} aria-current="page" className={`${button} border-blue-600 bg-blue-600 text-white`}>
+            {number}
+          </span>
+        ) : (
+          <Link key={number} href={categoryPagePath(categorySlug, number)} className={link} prefetch={false}>
+            {number}
+          </Link>
+        )
+      )}
+      {page < totalPages && (
+        <Link href={categoryPagePath(categorySlug, page + 1)} rel="next" className={link} prefetch={false}>
+          <span className="sr-only sm:not-sr-only">{t('Next')}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+export default function ProductCategoryList({ categorySlug, products, page, totalPages }) {
   const config = PRODUCT_CATEGORIES[categorySlug];
   const { t, i18n } = useTranslation(['common', 'product-list']);
-  const router = useRouter();
-  const { locale } = router;
-  const currentPage = Math.max(1, parseInt(router.query.page || '1', 10) || 1);
 
-  const products = getProductsForCategory(categorySlug);
-  const totalPages = Math.max(1, Math.ceil(products.length / PRODUCTS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * PRODUCTS_PER_PAGE;
-  const paginatedProducts = products.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
-
-  const pageQuery = safePage > 1 ? `page=${safePage}` : '';
-  const listPath = config.path;
-  const canonicalUrl = absoluteUrl(i18n.language, listPath, pageQuery);
-  const alternates = alternateHrefLangLinks(listPath, pageQuery);
+  const path = categoryPagePath(categorySlug, page);
+  const canonicalUrl = absoluteUrl(i18n.language, path);
+  const alternates = alternateHrefLangLinks(path);
+  const pageLabel = t('page_of', { ns: 'product-list', current: page, total: totalPages });
   const siteName = t('site_name', { ns: 'common' });
   const listTitle = t(config.titleKey, { ns: 'product-list' });
   const listDesc = t(config.descriptionKey, { ns: 'product-list' });
-  const pageTitle = `${listTitle} | ${siteName}`;
+  const title = page === 1 ? listTitle : `${listTitle} – ${pageLabel}`;
+  const pageTitle = `${title} | ${siteName}`;
   const ogImage = absolutePublicUrl(config.ogImage);
-
-  const goToPage = (page) => {
-    const query = page > 1 ? { page: String(page) } : {};
-    router.push({ pathname: listPath, query }, undefined, { shallow: true, locale });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   const collectionJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
-    name: listTitle,
+    name: title,
     description: listDesc,
     url: canonicalUrl,
     isPartOf: { '@type': 'WebSite', name: siteName, url: SITE_BASE },
@@ -71,19 +87,6 @@ export default function ProductCategoryList({ categorySlug }) {
         {alternates.map(({ hrefLang, href }) => (
           <link key={hrefLang} rel="alternate" hrefLang={hrefLang} href={href} />
         ))}
-        {safePage > 1 && (
-          <link
-            rel="prev"
-            href={absoluteUrl(
-              locale,
-              listPath,
-              safePage === 2 ? '' : `page=${safePage - 1}`
-            )}
-          />
-        )}
-        {safePage < totalPages && (
-          <link rel="next" href={absoluteUrl(locale, listPath, `page=${safePage + 1}`)} />
-        )}
         <SeoOpenGraph
           url={canonicalUrl}
           title={pageTitle}
@@ -152,7 +155,7 @@ export default function ProductCategoryList({ categorySlug }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {paginatedProducts.map((product) => (
+            {products.map((product) => (
               <article
                 key={product.product_id}
                 className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300"
@@ -160,9 +163,10 @@ export default function ProductCategoryList({ categorySlug }) {
                 <Link href={`/products/${product.product_id}`} prefetch={false}>
                   <div className="relative w-full aspect-square">
                     <Image
-                      src={product.images[5] || product.images[0]}
+                      src={product.thumbnail}
                       alt={t(product.name, { ns: 'product-list' })}
                       fill
+                      loading="lazy"
                       className="object-cover"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
@@ -177,77 +181,13 @@ export default function ProductCategoryList({ categorySlug }) {
             ))}
           </div>
 
-          {paginatedProducts.length === 0 && (
+          {products.length === 0 && (
             <p className="text-center text-gray-600 mt-8">
               {t('no_products', { ns: 'product-list', defaultValue: 'No products found in this category.' })}
             </p>
           )}
-
           {totalPages > 1 && (
-            <nav
-              className="mt-8 flex items-center justify-center space-x-3 sm:space-x-4"
-              aria-label={t('product_pagination', { ns: 'product-list', defaultValue: 'Product pagination' })}
-            >
-              <div className="flex items-center space-x-3 sm:hidden">
-                <button
-                  type="button"
-                  onClick={() => goToPage(safePage - 1)}
-                  disabled={safePage === 1}
-                  className="px-4 py-2 min-w-[48px] min-h-[48px] border border-gray-300 rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-base"
-                >
-                  {t('Previous', { ns: 'product-list' })}
-                </button>
-                <span className="text-gray-700 text-base font-medium">
-                  {t('page_of', {
-                    current: safePage,
-                    total: totalPages,
-                    ns: 'product-list',
-                  })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => goToPage(safePage + 1)}
-                  disabled={safePage === totalPages}
-                  className="px-4 py-2 min-w-[48px] min-h-[48px] border border-gray-300 rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-base"
-                >
-                  {t('Next', { ns: 'product-list' })}
-                </button>
-              </div>
-
-              <div className="hidden sm:flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => goToPage(safePage - 1)}
-                  disabled={safePage === 1}
-                  className="px-4 py-2 min-w-[48px] min-h-[48px] border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-base"
-                >
-                  {t('Previous', { ns: 'product-list' })}
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button
-                    type="button"
-                    key={page}
-                    onClick={() => goToPage(page)}
-                    className={`px-4 py-2 min-w-[48px] min-h-[48px] border border-gray-300 rounded-md text-base ${
-                      safePage === page
-                        ? 'bg-blue-600 text-white'
-                        : 'text-gray-700 hover:bg-gray-100'
-                    }`}
-                    aria-current={safePage === page ? 'page' : undefined}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => goToPage(safePage + 1)}
-                  disabled={safePage === totalPages}
-                  className="px-4 py-2 min-w-[48px] min-h-[48px] border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 disabled:opacity-50 text-base"
-                >
-                  {t('Next', { ns: 'product-list' })}
-                </button>
-              </div>
-            </nav>
+            <Pagination categorySlug={categorySlug} page={page} totalPages={totalPages} pageLabel={pageLabel} />
           )}
         </div>
       </div>
